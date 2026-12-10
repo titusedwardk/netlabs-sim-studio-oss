@@ -1,0 +1,5 @@
+# Lint policy, kept separate from pyproject.toml.
+target-version = "py311"
+
+[lint]
+select = ["F", "E9", "B"]

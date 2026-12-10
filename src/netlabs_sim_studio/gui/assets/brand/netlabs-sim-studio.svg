@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 88" fill="none">
+  <title>netLabs cloud network</title>
+  <!-- Local redraw of the raster mark. Replace with the official vector when available. -->
+  <g stroke="#666666" stroke-width="3.2">
+    <path d="M3 33C4 16 16 3 33 3"/>
+    <path d="M10.5 33C11.5 20 20.5 10.5 33 10.5" opacity=".75"/>
+    <path d="M18 33C19 24 24.5 18 33 18" opacity=".5"/>
+  </g>
+  <path d="M25 37.5C24 22 36 17.3 45.5 28C54.3 18.8 67 20 70.4 31.5C84.5 27 96.5 45.5 83.7 57.9C80.5 70.5 68.6 74 58.8 65.2C53 73.2 44.5 73.9 37.4 68.5C21.7 76.2 5.8 62.3 11.2 48.8C13.6 43 17.7 39.1 25 37.5Z" stroke="#0A709F" stroke-width="1.6"/>
+  <g stroke="#777777" stroke-width="1.25" stroke-linejoin="round">
+    <path d="M25 37.5 45.5 28 70.4 31.5 83.7 57.9 58.8 65.2 37.4 68.5 25 37.5 44.1 50.1 45.5 28 58.8 65.2 25 37.5 60.2 45 70.4 31.5 37.4 68.5 44.1 50.1 58.8 65.2 70.4 31.5M60.2 45 83.7 57.9M37.4 68.5 60.2 45"/>
+  </g>
+  <g fill="#F58634">
+    <circle cx="25" cy="37.5" r="4.2"/><circle cx="45.5" cy="28" r="3.2"/>
+    <circle cx="70.4" cy="31.5" r="1.9"/><circle cx="83.7" cy="57.9" r="3.2"/>
+    <circle cx="58.8" cy="65.2" r="3.8"/><circle cx="37.4" cy="68.5" r="2.9"/>
+    <circle cx="44.1" cy="50.1" r="2.6"/><circle cx="60.2" cy="45" r="2.1"/>
+  </g>
+</svg>

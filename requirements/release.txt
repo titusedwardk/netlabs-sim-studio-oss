@@ -1,0 +1,50 @@
+# Python 3.12 release runtime, pinned from the tested development environment.
+# Install with --no-deps --no-build-isolation; see README.md in this directory.
+PySide6==6.12.0
+PySide6_Addons==6.12.0
+PySide6_Essentials==6.12.0
+PySide6_WebEngine==6.12.0.140
+PySide6_Pdf==6.12.0.140
+shiboken6==6.12.0
+pyscard==2.3.2
+pySim @ git+https://gitea.osmocom.org/sim-card/pysim.git@2761d16
+cryptography==50.0.2
+pycryptodomex==3.24.2
+cffi==2.1.1
+pycparser==3.12
+pyserial==3.5
+pytlv==0.71
+cmd2==3.5.1
+gnureadline==8.2.13 ; sys_platform == "darwin"
+pyreadline3==3.5.4 ; sys_platform == "win32"
+pyperclip==1.11.0
+rich==15.0.0
+rich-argparse==1.8.0
+markdown-it-py==4.3.0
+mdurl==0.1.2
+Pygments==2.21.0
+jsonpath-ng==1.16.0
+construct==2.10.70
+bidict==0.24.1
+pyosmocom==0.0.12
+gsm0338==1.1.0
+PyYAML==6.0.3
+termcolor==3.3.0
+colorlog==6.12.0
+packaging==26.3
+smpp.pdu @ git+https://github.com/hologram-io/smpp.pdu@20acc840ded958898eeb35ae9a18df9b29bdaaac
+smpp.twisted3 @ git+https://github.com/jookies/smpp.twisted@c9b266f54e44e7aff964b64cfb05ca1ecbcd7710
+smpp.pdu3==0.6
+asn1tools==0.169.0
+pyparsing==3.3.3
+bitstruct==8.24.0
+Twisted==23.10.0
+twisted-iocpsupport==1.0.4 ; sys_platform == "win32"
+attrs==26.1.0
+Automat==25.4.16
+constantly==23.10.4
+hyperlink==21.0.0
+idna==3.20
+Incremental==24.11.0
+typing_extensions==4.16.0
+zope.interface==8.7

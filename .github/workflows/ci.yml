@@ -1,0 +1,71 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  test:
+    name: Python 3.12 / ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, windows-latest, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    env:
+      QT_QPA_PLATFORM: offscreen
+      QT_API: pyside6
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Isolate application data
+        env:
+          STUDIO_TEST_HOME: ${{ runner.temp }}/netlabs-test-home
+        run: echo "NETLABS_SIM_STUDIO_HOME=$STUDIO_TEST_HOME" >> "$GITHUB_ENV"
+      - name: Linux prerequisites
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libpcsclite-dev swig pkg-config libgl1 libegl1 libxcb-cursor0 libxkbcommon-x11-0
+      - name: macOS prerequisites
+        if: runner.os == 'macOS'
+        run: brew install swig
+      - name: Windows prerequisites
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          choco install swig --no-progress -y
+          if ($LASTEXITCODE -ne 0) { throw 'SWIG installation failed.' }
+          $Swig = Get-ChildItem "$env:ChocolateyInstall/lib/swig" -Filter swig.exe -Recurse | Select-Object -First 1
+          if ($Swig) { $Swig.DirectoryName | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8 }
+          (Get-Command ssh.exe -ErrorAction Stop).Source
+      - name: Install pinned dependencies
+        run: |
+          python -m pip install --no-deps -r requirements/build.txt
+          python -m pip install --no-deps --no-build-isolation -r requirements/release.txt
+          python -m pip install --no-deps --no-build-isolation .
+          python -m pip install --no-deps -r requirements/test.txt
+          python -m pip check
+      - name: Import vault without touching application data
+        run: python -c "import netlabs_sim_studio.vault"
+      - name: Test with fake cards and temporary data
+        run: python -m pytest -q tests
+  lint:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install --no-deps ruff==0.14.4
+      - run: python -m ruff check src

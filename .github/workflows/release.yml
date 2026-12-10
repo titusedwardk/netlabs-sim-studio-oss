@@ -1,0 +1,160 @@
+name: Release installers
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version without the v prefix (manual builds upload artifacts only)
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  tests:
+    uses: ./.github/workflows/ci.yml
+  build:
+    needs: tests
+    name: Build ${{ matrix.platform }} ${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-22.04
+            platform: linux
+            arch: amd64
+          - os: windows-latest
+            platform: windows
+            arch: x64
+          # macos-13 and macos-14 have retired; keep both architectures on 15.
+          - os: macos-15
+            platform: macos
+            arch: arm64
+          - os: macos-15-intel
+            platform: macos
+            arch: x86_64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    env:
+      QT_QPA_PLATFORM: offscreen
+      RELEASE_VERSION: ${{ inputs.version || github.ref_name }}
+      DOTNET_ROLL_FORWARD: Major
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Validate release version
+        env:
+          STUDIO_TEST_HOME: ${{ runner.temp }}/netlabs-selftest-home
+        run: |
+          VERSION="${RELEASE_VERSION#v}"
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "NETLABS_SIM_STUDIO_HOME=$STUDIO_TEST_HOME" >> "$GITHUB_ENV"
+      - name: Linux prerequisites
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libpcsclite-dev swig pkg-config libgl1 libegl1 libfuse2 libxcb-cursor0 libxkbcommon-x11-0
+      - name: macOS prerequisites
+        if: runner.os == 'macOS'
+        run: brew install swig
+      - name: Windows prerequisites
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          choco install swig --no-progress -y
+          if ($LASTEXITCODE -ne 0) { throw 'SWIG installation failed.' }
+          $Swig = Get-ChildItem "$env:ChocolateyInstall/lib/swig" -Filter swig.exe -Recurse | Select-Object -First 1
+          if ($Swig) { $Swig.DirectoryName | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8 }
+          dotnet tool install --global wix --version 4.0.6
+          if ($LASTEXITCODE -ne 0) { throw 'WiX installation failed.' }
+      - name: Install pinned dependencies
+        run: |
+          python -m pip install --no-deps -r requirements/build.txt
+          python -m pip install --no-deps --no-build-isolation -r requirements/release.txt
+          python -m pip install --no-deps --no-build-isolation .
+          python -m pip check
+      - name: Install AppImage tool
+        if: runner.os == 'Linux'
+        run: |
+          mkdir -p "$RUNNER_TEMP/appimage-tools"
+          curl --fail --location --retry 3 https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage -o "$RUNNER_TEMP/appimage-tools/appimagetool"
+          chmod +x "$RUNNER_TEMP/appimage-tools/appimagetool"
+          echo "$RUNNER_TEMP/appimage-tools" >> "$GITHUB_PATH"
+      - name: Build Debian package and AppImage
+        if: runner.os == 'Linux'
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: "1"
+        run: |
+          export BUILD_DIR="$RUNNER_TEMP/build-linux"
+          export DIST_DIR="$GITHUB_WORKSPACE/dist/linux"
+          bash packaging/linux/build-deb.sh "$VERSION"
+          bash packaging/linux/build-appimage.sh "$VERSION"
+          "$DIST_DIR/netlabs-sim-studio/netlabs-sim-studio" --self-test
+          dpkg-deb -I "$DIST_DIR/netlabs-sim-studio_${VERSION}_amd64.deb"
+          dpkg-deb -c "$DIST_DIR/netlabs-sim-studio_${VERSION}_amd64.deb"
+      - name: Build Windows MSI
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          ./packaging/windows/build-msi.ps1 -Version $env:VERSION -BuildDir "$env:RUNNER_TEMP/build-windows" -DistDir "$env:GITHUB_WORKSPACE/dist/windows"
+          $Process = Start-Process -FilePath './dist/windows/netlabs-sim-studio/netlabs-sim-studio.exe' -ArgumentList '--self-test' -Wait -PassThru -NoNewWindow
+          if ($Process.ExitCode -ne 0) { throw "Frozen self-test failed: $($Process.ExitCode)" }
+      - name: Build macOS app and DMG
+        if: runner.os == 'macOS'
+        env:
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+          MACOS_CERT_P12: ${{ secrets.MACOS_CERT_P12 }}
+          MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+          MACOS_SIGN_IDENTITY: ${{ secrets.MACOS_SIGN_IDENTITY }}
+        run: |
+          export BUILD_DIR="$RUNNER_TEMP/build-macos"
+          export DIST_DIR="$GITHUB_WORKSPACE/dist/macos"
+          bash packaging/macos/build-app.sh "$VERSION"
+          "$DIST_DIR/netLabs!UG SIM Studio.app/Contents/MacOS/netlabs-sim-studio" --self-test
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer-${{ matrix.platform }}-${{ matrix.arch }}
+          path: |
+            dist/linux/*.deb
+            dist/linux/*.AppImage
+            dist/windows/*.msi
+            dist/macos/*.dmg
+          if-no-files-found: error
+  publish:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: installer-*
+          path: release
+          merge-multiple: true
+      - name: Checksums and draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        working-directory: release
+        run: |
+          sha256sum -- *.deb *.AppImage *.msi *.dmg > SHA256SUMS
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            test "$(gh release view "$RELEASE_TAG" --json isDraft --jq .isDraft)" = true
+          else
+            gh release create "$RELEASE_TAG" --verify-tag --draft --title "netLabs!UG SIM Studio $RELEASE_TAG" --generate-notes
+          fi
+          gh release upload "$RELEASE_TAG" --clobber -- SHA256SUMS *.deb *.AppImage *.msi *.dmg

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=netLabs!UG SIM Studio
+Comment=Read, plan and program USIM and ISIM cards
+Exec=netlabs-sim-studio
+Icon=netlabs-sim-studio
+Terminal=false
+Categories=Development;Utility;
+StartupNotify=true

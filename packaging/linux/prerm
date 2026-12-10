@@ -1,0 +1,5 @@
+#!/bin/sh
+set -eu
+# This desktop application owns no service. Leave the shared pcscd socket
+# running during removal and upgrades; other PC/SC applications may need it.
+exit 0

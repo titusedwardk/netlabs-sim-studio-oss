@@ -1,0 +1,37 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "netlabs-sim-studio"
+version = "0.1.0"
+description = "netLabs!UG SIM Studio: GUI USIM/ISIM programmer for the netLabs!UG 5G SA testbed"
+requires-python = ">=3.12"
+license = { text = "GPL-2.0-or-later" }
+authors = [{ name = "netLabs!UG" }]
+readme = "README.md"
+# pySim is an upstream Git project, not a package available from PyPI.
+# Release builds install the complete pinned set in requirements/release.txt.
+dependencies = ["PySide6>=6.8", "pyscard>=2.0", "pySim @ git+https://gitea.osmocom.org/sim-card/pysim.git@2761d16", "cryptography>=42", "pycryptodomex>=3.20"]
+
+[project.scripts]
+netlabs-sim = "netlabs_sim_studio.cli.main:main"
+
+[project.gui-scripts]
+netlabs-sim-studio = "netlabs_sim_studio.gui.app:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+"netlabs_sim_studio.gui" = ["assets/*.svg", "assets/brand/*.png", "assets/brand/*.svg", "assets/fonts/*.woff2", "assets/fonts/*.ttf", "assets/fonts/*.txt"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+[tool.ruff]
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["F", "E9", "B"]
